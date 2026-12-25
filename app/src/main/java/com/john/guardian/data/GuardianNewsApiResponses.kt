@@ -9,6 +9,14 @@ class GuardianServiceResponse<out T>(
     @SerializedName("response") val response: GuardianNewsResponse<T>,
 )
 
+class GuardianArticleResponse(
+    @SerializedName("response") val response: GuardianArticleContent
+)
+
+class GuardianArticleContent(
+    @SerializedName("content") val content: Article?
+)
+
 class GuardianNewsResponse<out T>(
     @SerializedName("status") val status: String = "",
     @SerializedName("total") val total: Int = 0,

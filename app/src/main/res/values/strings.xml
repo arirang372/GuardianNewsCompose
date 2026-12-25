@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TheGuardianNews</string>
+    <string name="app_name">The Guardian News</string>
     <string name="section">Section</string>
     <string name="single_article">Single Article</string>
     <string name="list_of_articles">List of Articles</string>
@@ -9,4 +9,14 @@
     <string name="live">Live</string>
     <string name="loading">Loading</string>
     <string name="navigation_bottom">Navigation Bottom</string>
+    <string name="menu_home">Home</string>
+    <string name="more_options">More options</string>
+    <string name="menu_night_mode">Night mode</string>
+    <string name="menu_night_mode_system">Follow system</string>
+    <string name="menu_night_mode_day">Day (always)</string>
+    <string name="menu_night_mode_night">Night (always)</string>
+    <string name="menu_night_mode_auto">Auto</string>
+    <string name="most_viewed">Most viewed</string>
+    <string name="updated">Updated : %1$s</string>
+    <string name="article_load_error">Could not load the article. Please try again.</string>
 </resources>

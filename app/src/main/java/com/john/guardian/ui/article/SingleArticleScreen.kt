@@ -2,271 +2,264 @@ package com.john.guardian.ui.article
 
 import android.view.ViewGroup
 import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.LocalOverscrollConfiguration
+import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import com.john.guardian.ARTICLE_IMAGE_HEIGHT
+import com.john.guardian.ARTICLE_TOP_BAR_HEIGHT
 import com.john.guardian.AppViewModelProvider
-import com.john.guardian.COLLAPSED_TOP_BAR_HEIGHT
-import com.john.guardian.EXPANDED_TOP_BAR_HEIGHT
 import com.john.guardian.R
+import com.john.guardian.TOOLBAR_HEIGHT
 import com.john.guardian.models.Article
-import com.john.guardian.ui.navigation.NavigationDestination
+import com.john.guardian.ui.components.ArticleImage
+import com.john.guardian.ui.components.BackButton
 import com.john.guardian.viewmodels.SingleArticleViewModel
 
-object SingleArticleScreenDestination : NavigationDestination {
-    override val route: String = "article"
-    override val titleRes = R.string.single_article
-    const val webTitle = "webTitle"
-    const val trailText = "trailText"
-    const val lastModifiedFormatted = "lastModifiedFormatted"
-    const val body = "body"
-    const val thumbnails = "thumbnails"
-    const val sectionName = "sectionName"
-    val routeWithArgs = "$route?webTitle={$webTitle}&trailText={$trailText}&lastModifiedFormatted={$lastModifiedFormatted}&body={$body}&thumbnails={$thumbnails}&sectionName={$sectionName}"
+object SingleArticleScreenDestination {
+    const val route = "article"
+    const val articleId = "articleId"
+    const val routeWithArgs = "$route?$articleId={$articleId}"
 }
 
-/**
- *     webTitle: String,
- *     trailText: String,
- *     lastModifiedFormatted: String,
- *     body: String,
- */
-
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SingleArticleScreen(
+    navigateToArticle: (Article) -> Unit,
     navigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SingleArticleViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
-    val webTitle by viewModel.webTitle.collectAsState()
-    val trailText by viewModel.trailText.collectAsState()
-    val lastModifiedFormatted by viewModel.lastModifiedFormatted.collectAsState()
-    val body by viewModel.body.collectAsState()
-    val thumbnails by viewModel.thumbnails.collectAsState()
-    val sectionName by viewModel.sectionName.collectAsState()
+    val state by viewModel.state.collectAsState()
+    val scrollState = rememberScrollState()
+    val context = LocalContext.current
 
-    val listState = rememberLazyListState()
-
-    val isCollapsed: Boolean by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    LaunchedEffect(state.loadFailed) {
+        if (state.loadFailed) {
+            Toast.makeText(context, R.string.article_load_error, Toast.LENGTH_LONG).show()
+        }
     }
 
-    Scaffold(
-        topBar = {
-            CollapedTopBar(
-                sectionNameChild = sectionName,
-                navigateBack = navigateBack,
-                modifier = modifier,
-                isCollapsed = isCollapsed
-            )
-        }
-    ) { padding ->
-        CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-            LazyColumn(
-                modifier = Modifier.padding(padding),
-                state = listState
-            ) {
-                item {
-                    ExpandedTopBar(
-                        thumbnails = thumbnails,
-                        sectionNameChild = sectionName,
-                        navigateBack = navigateBack,
-                        modifier
-                    )
-                }
-                item {
-                    SingleArticleContent(
-                        webTitle,
-                        trailText,
-                        lastModifiedFormatted,
-                        body,
-                        modifier)
-                }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        // The article lies behind the top bar, which shrinks as the article scrolls up under it.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(16.dp)
+        ) {
+            Spacer(modifier = Modifier.height(ARTICLE_TOP_BAR_HEIGHT))
+            state.article?.let { ArticleHeader(it) }
+            state.body?.let { ArticleBody(it) }
+            val mostViewed = state.article?.mostViewed.orEmpty()
+            if (mostViewed.isNotEmpty()) {
+                MostViewedArticles(
+                    articles = mostViewed,
+                    onArticleClick = { article ->
+                        viewModel.onArticleOpened(article)
+                        navigateToArticle(article)
+                    }
+                )
             }
         }
+        ArticleTopBar(
+            article = state.article,
+            scrollOffset = scrollState.value,
+            navigateBack = navigateBack
+        )
+    }
+}
+
+/** The article's image, which collapses into a toolbar. The title shrinks along with it. */
+@Composable
+private fun ArticleTopBar(
+    article: Article?,
+    scrollOffset: Int,
+    navigateBack: () -> Unit
+) {
+    val density = LocalDensity.current
+    val expandedHeight = with(density) { ARTICLE_TOP_BAR_HEIGHT.toPx() }
+    val collapsedHeight = with(density) { TOOLBAR_HEIGHT.toPx() }
+    val height = (expandedHeight - scrollOffset).coerceAtLeast(collapsedHeight)
+    val collapsedFraction = (expandedHeight - height) / (expandedHeight - collapsedHeight)
+    val showScrim = height < collapsedHeight * 2
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (showScrim) 1f else 0f,
+        animationSpec = tween(durationMillis = 600),
+        label = "scrim"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(with(density) { height.toDp() })
+            .clipToBounds()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        ArticleImage(
+            article = article,
+            contentDescription = stringResource(id = R.string.article_list_item_image),
+            modifier = Modifier
+                .fillMaxSize()
+                .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+                .height(ARTICLE_IMAGE_HEIGHT)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = scrimAlpha }
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Text(
+            text = article?.sectionNameChild.orEmpty(),
+            style = MaterialTheme.typography.headlineLarge,
+            color = Color.White,
+            maxLines = 1,
+            modifier = Modifier.graphicsLayer {
+                val scale = lerp(1f, COLLAPSED_TITLE_SCALE, collapsedFraction)
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = scale
+                scaleY = scale
+                translationX = lerp(32.dp.toPx(), 60.dp.toPx(), collapsedFraction)
+                val expandedY = expandedHeight - 24.dp.toPx() - size.height
+                val collapsedY = (collapsedHeight - size.height * COLLAPSED_TITLE_SCALE) / 2
+                translationY = lerp(expandedY, collapsedY, collapsedFraction)
+            }
+        )
+        BackButton(onClick = navigateBack)
     }
 }
 
 @Composable
-private fun SingleArticleContent(
-    webTitle: String,
-    trailText: String,
-    lastModifiedFormatted: String,
-    body: String,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .padding(vertical = 8.dp, horizontal = 8.dp)
-            .fillMaxWidth()
-    ) {
+private fun ArticleHeader(article: Article) {
+    Column(modifier = Modifier.padding(start = 5.dp)) {
         Text(
-            text = webTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.outline,
-            modifier = modifier.padding(start = 8.dp, top = 8.dp)
+            text = article.webTitle.orEmpty(),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground
         )
-        Spacer(modifier = Modifier.height(8.dp))
-
         Text(
-            text = trailText,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.padding(start = 8.dp, top = 8.dp)
-        )
-
-        Text(
-            text = "Updated : $lastModifiedFormatted",
+            text = article.fields?.trailText.orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.padding(start = 8.dp, bottom = 16.dp)
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = 12.dp)
         )
+        Text(
+            text = stringResource(
+                id = R.string.updated,
+                article.fields?.lastModifiedFormatted().orEmpty()
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        AndroidView(factory = {
+@Composable
+private fun ArticleBody(body: String) {
+    AndroidView(
+        modifier = Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            // Keeps the web view from painting over the title above it.
+            .clipToBounds(),
+        factory = {
             WebView(it).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+                    ViewGroup.LayoutParams.WRAP_CONTENT
                 )
-                webViewClient = WebViewClient()
-                loadData(
-                    body,
-                    "text/html; charset=utf-8",
-                    "UTF-8"
-                )
+                // Unlike loadData(), this doesn't cut the text off at a '#'.
+                loadDataWithBaseURL(null, body, "text/html", "UTF-8", null)
             }
-        })
-
-    }
+        },
+        onRelease = { it.destroy() }
+    )
 }
 
-
 @Composable
-private fun CollapedTopBar(
-    sectionNameChild: String,
-    navigateBack: () -> Unit,
-    modifier: Modifier,
-    isCollapsed: Boolean
-) {
-    val color: Color by animateColorAsState(
-        if (isCollapsed) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.primary
-    )
+private fun MostViewedArticles(articles: List<Article>, onArticleClick: (Article) -> Unit) {
     Box(
-        modifier = modifier
-            .background(color)
+        modifier = Modifier
             .fillMaxWidth()
-            .height(COLLAPSED_TOP_BAR_HEIGHT)
-            .padding(16.dp),
-        contentAlignment = Alignment.BottomStart
+            .height(500.dp)
     ) {
-        AnimatedVisibility(visible = isCollapsed) {
-            Row(
-                modifier = modifier,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = navigateBack,
-                    modifier.padding(start = 8.dp)
+        Text(
+            text = stringResource(id = R.string.most_viewed),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        LazyColumn(
+            modifier = Modifier
+                .padding(top = 24.dp)
+                .fillMaxSize()
+        ) {
+            items(articles) { article ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .padding(top = 16.dp)
+                        .fillMaxWidth()
+                        .clickable { onArticleClick(article) }
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowBack,
-                        contentDescription = stringResource(id = R.string.back)
+                    ArticleImage(
+                        article = article,
+                        modifier = Modifier
+                            .size(100.dp)
+                            .clip(CircleShape)
+                    )
+                    Text(
+                        text = article.fields?.headline.orEmpty(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(start = 15.dp)
+                            .width(200.dp)
                     )
                 }
-                Text(text = sectionNameChild)
             }
         }
     }
 }
 
-@Composable
-private fun ExpandedTopBar(
-    thumbnails: String,
-    sectionNameChild: String,
-    navigateBack: () -> Unit,
-    modifier: Modifier
-) {
-    Box(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.primary)
-            .fillMaxWidth()
-            .height(EXPANDED_TOP_BAR_HEIGHT - COLLAPSED_TOP_BAR_HEIGHT),
-        contentAlignment = Alignment.BottomStart
-    ) {
-        AsyncImage(
-            modifier = modifier.fillMaxWidth(),
-            model = ImageRequest.Builder(context = LocalContext.current)
-                .data(thumbnails)
-                .crossfade(true)
-                .build(),
-            error = painterResource(id = R.drawable.ic_broken_image),
-            placeholder = painterResource(id = R.drawable.progress_bar),
-            contentDescription = stringResource(id = R.string.article_list_item_image),
-            contentScale = ContentScale.Crop
-        )
-        Column(
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start,
-        ) {
-            IconButton(
-                onClick = navigateBack
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.ArrowBack,
-                    contentDescription = stringResource(id = R.string.back),
-                    tint = Color.White
-                )
-            }
-            Text(
-                modifier = modifier.padding(start = 16.dp, bottom = 16.dp),
-                text = sectionNameChild,
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.inverseOnSurface
-            )
-        }
-    }
-}
+private const val COLLAPSED_TITLE_SCALE = 16f / 34f
 
-
+private fun lerp(start: Float, stop: Float, fraction: Float) = start + (stop - start) * fraction

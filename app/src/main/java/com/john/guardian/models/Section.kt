@@ -1,10 +1,7 @@
 package com.john.guardian.models
 
 
-import androidx.paging.PagingData
 import com.google.gson.annotations.SerializedName
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 
 data class Section(
     @SerializedName("primary_id")
@@ -13,12 +10,10 @@ data class Section(
     val webTitle: String? = "",
     val webUrl: String? = "",
     val apiUrl: String? = "",
-    var articles: List<Article>? = mutableListOf(),
-    var pagerData: Flow<PagingData<Article>> = flow { PagingData.empty<Article>() }
+    var articles: List<Article>? = mutableListOf()
 ) : Comparable<Section> {
     override fun compareTo(other: Section) = 0
 
-    @ExperimentalStdlibApi
     fun titleCapitalize(input: String): String {
         val words: List<String> = input.split("-")
         var newWord = ""

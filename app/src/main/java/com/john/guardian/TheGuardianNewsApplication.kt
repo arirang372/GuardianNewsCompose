@@ -8,6 +8,6 @@ class TheGuardianNewsApplication : Application() {
     lateinit var container: AppContainer
     override fun onCreate() {
         super.onCreate()
-        container = AppDataContainer()
+        container = AppDataContainer(cacheDir)
     }
 }

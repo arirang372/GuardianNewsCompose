@@ -14,6 +14,7 @@ object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer {
             NewsDashboardViewModel(
+                this.createSavedStateHandle(),
                 guardianApplication().container.repository
             )
         }
@@ -27,7 +28,8 @@ object AppViewModelProvider {
 
         initializer {
             SingleArticleViewModel(
-                this.createSavedStateHandle()
+                this.createSavedStateHandle(),
+                guardianApplication().container.repository
             )
         }
     }
